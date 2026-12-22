@@ -2,7 +2,8 @@ name: Deploy SoftSpot
 
 on:
   schedule:
-    - cron: "7 * * * *"   # every hour
+    # Every 15 minutes. GitHub skips a lot of scheduled runs, so asking often keeps the site fresh.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -40,4 +41,11 @@ jobs:
         with:
           path: _site
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before trying again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - name: Second try (GitHub sometimes hiccups)
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
