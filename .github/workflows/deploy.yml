@@ -5,6 +5,8 @@ on:
     # Every 15 minutes. GitHub skips a lot of scheduled runs, so asking often keeps the site fresh.
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -29,11 +31,10 @@ jobs:
           set -euo pipefail
           mkdir -p _site
           curl -fsSL --retry 3 "$SRC/data/files.txt" -o files.txt
-          while IFS= read -r f; do
-            case "$f" in ""|/*|*..*) continue ;; esac
-            mkdir -p "_site/$(dirname "$f")"
-            curl -fsSL --retry 3 "$SRC/$f" -o "_site/$f"
-          done < files.txt
+          grep -vE '^(/|$)|\.\.' files.txt > want.txt
+          # 16 downloads at a time; any file that fails stops the deploy, so the live site is never half updated
+          export SRC
+          xargs -d '\n' -P 16 -I{} sh -c 'curl -fsSL --retry 3 --create-dirs "$SRC/$(printf %s "$1" | sed "s/&/%26/g")" -o "_site/$1"' _ {} < want.txt
           touch _site/.nojekyll
           echo "Copied $(wc -l < files.txt) files"
       - uses: actions/configure-pages@v5
